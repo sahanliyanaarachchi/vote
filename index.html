@@ -1,0 +1,238 @@
+-<!DOCTYPE html>
+<html lang="si">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Swipe Vote</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;font-family:"Poppins",sans-serif;}
+  body{
+    height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background: radial-gradient(circle at top, #f7d36b 0%, #b8860b 100%);
+    overflow:hidden;
+  }
+
+  .star-logo{
+    position:absolute;
+    top:20px;
+    left:50%;
+    transform:translateX(-50%);
+    width:70px;
+    height:70px;
+    background:url('https://upload.wikimedia.org/wikipedia/commons/1/18/Five-pointed_star.svg') no-repeat center/contain;
+  }
+
+  .card{
+    width:320px;
+    height:480px;
+    background:rgba(0,0,0,0.25);
+    border-radius:16px;
+    text-align:center;
+    color:#fff;
+    position:relative;
+    overflow:hidden;
+    box-shadow:0 8px 20px rgba(0,0,0,0.4);
+    backdrop-filter:blur(6px);
+  }
+
+  .avatar{
+    width:130px;
+    height:130px;
+    border-radius:50%;
+    overflow:hidden;
+    margin:90px auto 10px auto;
+    border:5px solid rgba(255,255,255,0.3);
+  }
+  .avatar img{width:100%;height:100%;object-fit:cover;}
+
+  h2{font-size:20px;margin-top:8px;}
+  p{font-size:14px;color:#ddd;}
+
+  .vote-box{
+    position:absolute;
+    bottom:40px;
+    left:50%;
+    transform:translateX(-50%);
+    width:270px;
+    height:90px;
+    border-radius:45px;
+    background:rgba(255,255,255,0.1);
+    border:1px solid rgba(255,255,255,0.3);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    overflow:hidden;
+  }
+
+  .vote-text{
+    position:absolute;
+    bottom:10px;
+    left:0;
+    width:100%;
+    font-size:13px;
+    color:#fff;
+    opacity:0.7;
+  }
+
+  .arrow{
+    width:0;
+    height:0;
+    border-style:solid;
+    position:absolute;
+    top:28px;
+  }
+  .arrow.green{
+    left:18px;
+    border-width:12px 18px 12px 0;
+    border-color:transparent #00ff4c transparent transparent;
+  }
+  .arrow.red{
+    right:18px;
+    border-width:12px 0 12px 18px;
+    border-color:transparent transparent transparent #ff2b2b;
+  }
+
+  .slider{
+    width:60px;
+    height:60px;
+    border-radius:50%;
+    background:#00ff4c;
+    position:absolute;
+    left:calc(50% - 30px);
+    top:15px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    box-shadow:0 4px 10px rgba(0,0,0,0.3);
+    transition:all 0.3s ease;
+    touch-action:none;
+    color:#fff;
+    font-weight:bold;
+    font-size:20px;
+    cursor:grab;
+  }
+
+  .vote-box.yes{
+    background:linear-gradient(90deg,rgba(0,255,0,0.25),rgba(0,180,0,0.25));
+  }
+
+  .message{
+    position:absolute;
+    bottom:130px;
+    width:100%;
+    text-align:center;
+    font-size:18px;
+    color:#00ff7f;
+    opacity:0;
+    transition:opacity 0.3s;
+  }
+  .message.show{opacity:1;}
+</style>
+</head>
+<body>
+
+  <div class="star-logo"></div>
+
+  <div class="card">
+    <div class="avatar">
+      <img src="https://i.postimg.cc/VN3fFn0r/200523100926-NP.jpg" alt="Singer" />
+    </div>
+    <h2>Hiru Star</h2>
+    <p>Season 5</p>
+
+    <div class="message" id="msg">✅ Vote Sent: YES</div>
+
+    <div class="vote-box" id="voteBox">
+      <div class="arrow green"></div>
+      <div class="arrow red"></div>
+
+      <div class="slider" id="slider">✔</div>
+      <div class="vote-text">Click & drag ✔ to right for "Yes"</div>
+    </div>
+  </div>
+
+  <!-- Firebase SDKs -->
+  <script type="module">
+    // Import Firebase functions
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+    import { getDatabase, ref, push, set } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-database.js";
+
+    // Firebase configuration (your details)
+    const firebaseConfig = {
+      apiKey: "AIzaSyCeF1gnf_KJvIiRMy-_aSfIIurQq_8l1iI",
+      authDomain: "dansal-map-e0185.firebaseapp.com",
+      databaseURL: "https://dansal-map-e0185-default-rtdb.firebaseio.com",
+      projectId: "dansal-map-e0185",
+      storageBucket: "dansal-map-e0185.firebasestorage.app",
+      messagingSenderId: "1006285824505",
+      appId: "1:1006285824505:web:135f9efdecb03073a15d28",
+      measurementId: "G-C8LJT9MD3X"
+    };
+
+    // Initialize Firebase
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    const slider = document.getElementById('slider');
+    const box = document.getElementById('voteBox');
+    const msg = document.getElementById('msg');
+    let isDragging = false;
+    let startX, currentX=0;
+
+    function startDrag(x){
+      isDragging = true;
+      startX = x;
+      slider.style.transition = 'none';
+    }
+
+    function doDrag(x){
+      if(!isDragging) return;
+      currentX = x - startX;
+      if(currentX < 0) currentX = 0;
+      if(currentX > 100) currentX = 100;
+      slider.style.transform = `translateX(${currentX}px)`;
+
+      if(currentX > 50){
+        box.classList.add('yes');
+      } else {
+        box.classList.remove('yes');
+      }
+    }
+
+    async function endDrag(){
+      if(!isDragging) return;
+      isDragging = false;
+      slider.style.transition = 'all 0.3s ease';
+
+      if(currentX > 80){
+        box.classList.add('yes');
+        msg.classList.add('show');
+
+        // ✅ Save vote to Firebase
+        const votesRef = ref(db, "votes");
+        const newVote = push(votesRef);
+        await set(newVote, {
+          vote: "yes",
+          timestamp: new Date().toISOString()
+        });
+
+        setTimeout(()=>msg.classList.remove('show'),2000);
+      }
+
+      slider.style.transform = 'translateX(0)';
+      setTimeout(()=>box.classList.remove('yes'),400);
+    }
+
+    // Mouse + Touch Events
+    slider.addEventListener('mousedown', e => startDrag(e.clientX));
+    document.addEventListener('mousemove', e => doDrag(e.clientX));
+    document.addEventListener('mouseup', endDrag);
+    slider.addEventListener('touchstart', e => startDrag(e.touches[0].clientX));
+    slider.addEventListener('touchmove', e => doDrag(e.touches[0].clientX));
+    slider.addEventListener('touchend', endDrag);
+  </script>
+</body>
+</html>
